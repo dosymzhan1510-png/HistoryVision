@@ -1,0 +1,4 @@
+CREATE TABLE demo_users (
+  participant_id TEXT PRIMARY KEY NOT NULL,
+  joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
