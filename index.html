@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8f1">
+  <title>History Vision — Қазақстан тарихының бейнеатласы</title>
+  <meta name="description" content="Тарихи оқиғаларды қазақша бейнесабақтар мен дыбысталған суретті көрсетілімдер арқылы зертте.">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="youtube.js"></script>
+  <script defer src="atlas.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#query">Іздеуге өту</a>
+  <header class="masthead">
+    <div class="shell header-inner">
+      <div class="brand" aria-label="History Vision"><span class="mark" aria-hidden="true">◈</span>History <i>Vision</i></div>
+      <button id="settings" class="settings" type="button" aria-label="YouTube іздеу баптаулары"><span class="settings-icon" aria-hidden="true">⚙</span><span>Іздеу баптаулары</span></button>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span aria-hidden="true"></span>Қазақстан тарихының бейнеатласы</div>
+        <h1 id="hero-title">Дала тарихын<br><em>көзбен көр.</em></h1>
+        <p>Сақ дәуірінен тәуелсіздікке дейін. Оқиғаны картадан тауып, қазақша бейнесабақ пен дыбысталған көрсетілім арқылы зертте.</p>
+      </div>
+    </section>
+    <section class="searchbox" aria-labelledby="search-title">
+      <h2 id="search-title"><label for="query">Қай оқиғаны зерттейміз?</label></h2>
+      <form id="search">
+        <div class="inputwrap">
+          <span class="magnifier" aria-hidden="true"></span>
+          <input id="query" required maxlength="180" placeholder="Оқиға, жыл, тұлға немесе жер атауы…" autocomplete="off" enterkeyhint="search">
+        </div>
+        <button class="primary" type="submit"><span class="play" aria-hidden="true"></span>Видео арқылы түсіндіру</button>
+      </form>
+    </section>
+    <section id="result" hidden aria-labelledby="resultTitle">
+      <div class="resultbar"><h2 id="resultTitle"></h2><button id="closeResult" type="button" aria-label="Нәтижені жабу">×</button></div>
+      <p id="status" role="status"></p>
+      <div id="media"></div>
+    </section>
+    <section class="topics" aria-labelledby="topic-title">
+      <div class="sectiontitle"><h2 id="topic-title">Оқиғалар атласы</h2><span id="count" aria-live="polite"></span></div>
+      <div id="eras" role="group" aria-label="Тарихи дәуір бойынша сүзу"></div>
+      <div id="topics"></div>
+    </section>
+  </main>
+  <dialog id="config" aria-labelledby="config-title">
+    <form method="dialog"><button aria-label="Жабу" class="x">×</button></form>
+    <h2 id="config-title">YouTube іздеу баптаулары</h2>
+    <p>Каталогтағы барлық бейнесабақ кілтсіз ашылады. Қосымша видео іздеу үшін YouTube Data API v3 кілтін енгіз. Кілт осы қойындыда сақталады.</p>
+    <form id="keyform"><label for="key">YouTube API кілті</label><input id="key" type="password" autocomplete="off" spellcheck="false"><button class="primary">Сақтау</button></form>
+  </dialog>
+</body>
+</html>
