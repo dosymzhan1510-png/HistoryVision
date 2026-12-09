@@ -147,6 +147,54 @@
     }
   };
   refresh();
+  const defaultPair = [events.find(e=>e.date==='1916'),events.find(e=>e.date==='1986')];
+  const pair = defaultPair.map((event,i)=>event || timeline[i]);
+  const selectors = [], summaries = [];
+  const listen = el('compare-audio');
+  let phase = 0, clip = null, playback = 0;
+  function stopComparison() {
+    playback++;
+    if(clip){clip.pause();clip=null;}
+    listen.textContent='▶ Екеуін тыңдау';
+    el('compare-message').textContent='';
+  }
+  function renderComparison() {
+    stopComparison();
+    pair.forEach((event,i)=>{
+      selectors[i].value=event.id;
+      for(const option of selectors[i].options) option.disabled=option.value===pair[1-i].id;
+      const lesson=button('Бейнесабақты ашу ↗','compare-link',()=>{stopComparison();openLesson(event);});
+      summaries[i].replaceChildren(node('small','',event.date+' · '+event.place),node('h3','',event.name),node('p','',event[stages[phase][1]]),lesson);
+    });
+    [...el('compare-stages').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===phase)));
+  }
+  pair.forEach((event,i)=>{
+    const field=node('label','',i===0?'Бірінші оқиға':'Екінші оқиға');
+    const select=node('select');
+    for(const item of timeline)select.add(new Option(item.name,item.id));
+    select.onchange=()=>{pair[i]=events.find(item=>item.id===select.value);renderComparison();};
+    selectors.push(select);field.append(select);el('compare-pair').append(field);
+    const summary=node('article','');summaries.push(summary);el('compare-notes').append(summary);
+  });
+  stages.forEach(([name],i)=>el('compare-stages').append(button(name,'',()=>{phase=i;renderComparison();})));
+  listen.onclick=()=>{
+    if(clip){stopComparison();return;}
+    window.HistoryAtlas?.stop?.();
+    const run=++playback;
+    function play(i){
+      if(run!==playback)return;
+      if(i===pair.length){stopComparison();return;}
+      const event=pair[i];
+      clip=new Audio('atlas-audio/'+event.id+'-'+stages[phase][1]+'.mp3');
+      listen.textContent='■ Тоқтату';
+      el('compare-message').textContent='Тыңдап отырсың: '+event.name+' · '+stages[phase][0];
+      clip.onended=()=>play(i+1);
+      clip.play().catch(()=>{if(run===playback){stopComparison();el('compare-message').textContent='Дыбыс ашылмады. Қайта тыңдап көр.';}});
+    }
+    play(0);
+  };
+  window.addEventListener('pagehide',stopComparison);
+  renderComparison();
   const linked = events.find(event=>location.hash==='#video='+event.id);
   if(linked)openLesson(linked);
 })();
