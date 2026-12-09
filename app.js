@@ -55,13 +55,16 @@
     }));
     if (!chosen.length) {
       const empty = node('div','empty-state');
-      empty.append(node('p','', 'Бұл сұрауға сәйкес оқиға әзірге каталогта жоқ.'),button('Барлық оқиғаны көру','related',clearFilters));
+      const term=el('query').value.trim();
+      if(term)empty.append(button('«'+term+'» тақырыбын интернеттен іздеу','primary',()=>searchBeyond(term)));
+      empty.append(button('Барлық оқиғаны көру','related',clearFilters));
       el('topics').append(empty);
     }
   }
   function cancelRequest() { request?.abort(); request = null; }
   function closeLesson() {
     cancelRequest();
+    window.speechSynthesis?.cancel();
     window.HistoryAtlas?.stop?.();
     el('media').replaceChildren();el('result').hidden = true;active = null;
     if(location.hash.startsWith('#video=')) history.replaceState(null,'',location.pathname + location.search);
@@ -126,6 +129,80 @@
     media.append(nav);
     el('result').scrollIntoView({block:'start'});
   }
+  let onlineTerm='';
+  async function searchBeyond(term) {
+    closeLesson();stopComparison();onlineTerm=term;
+    request=new AbortController();
+    const signal=request.signal;
+    el('result').hidden=false;
+    el('resultTitle').textContent=term;
+    el('status').textContent='Қазақша дерек ізделуде…';
+    el('result').scrollIntoView({block:'start'});
+    const panel=el('media');
+    const film=node('div','film'), articles=node('div','online-articles'), actions=node('div','more-videos');
+    panel.append(film,articles,actions);
+    const wiki=new URL('https://kk.wikipedia.org/w/api.php');
+    wiki.search=new URLSearchParams({origin:'*',action:'query',format:'json',formatversion:'2',generator:'search',gsrsearch:term,gsrnamespace:'0',gsrlimit:'8',prop:'extracts|pageimages|info|categories',inprop:'url',exintro:'1',explaintext:'1',exchars:'1500',exlimit:'max',pithumbsize:'600',pilimit:'max',cllimit:'50'});
+    function external(label,url){const link=node('a','source-link',label);link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link;}
+    const yt='https://www.youtube.com/results?search_query='+encodeURIComponent(term+' Қазақстан тарихы қазақша');
+    actions.append(external('YouTube-та осы тақырыпты іздеу ↗',yt));
+    if(!key)actions.append(button('Сайт ішінде видео іздеуді қосу','related',settings));
+    if(/^кенесары(?: қасымұлы)?(?:(?: бастаған)? (?:ұлт[- ]азаттық )?(?:көтеріліс[і]?|қозғалыс[ы]?))?$/iu.test(term)){
+      showPlayer(film,{id:'2TaBbXs0tpA',title:'Кенесары Қасымұлы бастаған ұлт-азаттық көтеріліс',channel:'YouTube'});
+    }
+    const videoSearch=key?window.HistoryYouTube.search(term,key,signal).then(videos=>{
+      if(signal.aborted||!videos.length)return;
+      showPlayer(film,videos[0]);
+      for(const item of videos.slice(1))actions.append(button(item.title,'related',()=>showPlayer(film,item)));
+    }).catch(error=>{if(!signal.aborted)actions.append(node('p','',error.message));}):null;
+    const scope=/қазақ|жоңғар|желтоқсан|жетісу|алаш|алты[нн] орда|оғыз|қыпшақ|түркістан|торғай|сырдария|орынбор|жеті жарғы|түрік қағанат|абылай|бөкей|кенесары|отыpар|отырар/iu;
+    const words=normalize(term).split(' ').filter(Boolean);
+    async function lookup(url){
+      const response=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+      if(!response.ok)throw Error();
+      const data=await response.json();if(data.error)throw Error();
+      return (data.query?.pages||[]).sort((a,b)=>a.index-b.index).filter(page=>{
+        const context=[page.title,page.extract,...(page.categories||[]).map(c=>c.title)].join(' ');
+        const content=normalize(context);
+        return page.extract && scope.test(context) && words.every(w=>content.includes(w.length>5?w.slice(0,-2):w));
+      });
+    }
+    try {
+      let pages=await lookup(wiki);
+      if(!pages.length && !signal.aborted){wiki.searchParams.set('gsrsearch',term+' Қазақстан');pages=await lookup(wiki);}
+      if(signal.aborted)return;
+      el('status').textContent=pages.length?'Қазақша Уикипедиядан табылған материалдар':'Осы атаумен Қазақстан тарихына қатысты мақала табылмады. Жылын, тұлғаның есімін немесе басқа атауын енгізіп көр.';
+      for(const page of pages.slice(0,4)){
+        const card=node('article','study');
+        card.append(node('h3','',page.title));
+        if(page.thumbnail?.source?.startsWith('https://upload.wikimedia.org/')){
+          const pic=node('img');pic.src=page.thumbnail.source;pic.alt=page.title;pic.loading='lazy';pic.style.cssText='max-width:100%;max-height:220px;object-fit:contain;border-radius:8px';card.append(pic);
+        }
+        const text=node('p','study-text',page.extract);
+        const sentences=page.extract.match(/[^.!?]+(?:[.!?]+|$)/gu)?.map(s=>s.trim()).filter(Boolean)||[];
+        card.append(text);
+        if(sentences.length>1){
+          let position=-1;
+          const step=button('Қадамдап оқу','related',()=>{
+            window.speechSynthesis?.cancel();
+            position=(position+1)%(sentences.length+1);
+            if(position===sentences.length){position=-1;text.textContent=page.extract;step.textContent='Қадамдап оқу';}
+            else{text.textContent=sentences[position];step.textContent=position===sentences.length-1?'Толық мәтінге оралу':'Келесі үзінді · '+(position+1)+'/'+sentences.length;}
+          });
+          card.append(step);
+        }
+        if(window.speechSynthesis)card.append(button('Үзіндіні тыңдау','related',()=>{
+          const voice=speechSynthesis.getVoices().find(v=>/^kk(?:-|$)/i.test(v.lang));
+          if(!voice){el('status').textContent='Осы құрылғыда қазақша дауыс қолжетімсіз. Үзіндіні қадамдап оқуға болады.';return;}
+          speechSynthesis.cancel();const spoken=new SpeechSynthesisUtterance(text.textContent);spoken.voice=voice;spoken.lang='kk-KZ';speechSynthesis.speak(spoken);
+        }));
+        card.append(external('Қазақша Уикипедия · Толық мақала ↗','https://kk.wikipedia.org/?curid='+page.pageid));
+        articles.append(card);
+      }
+    } catch {if(!signal.aborted)el('status').textContent='Уикипедиямен байланыс орнамады. Іздеуді қайта баста немесе төмендегі сілтемені аш.';}
+    if(!signal.aborted)actions.append(external('Уикипедияда іздеу ↗','https://kk.wikipedia.org/wiki/Special:Search?search='+encodeURIComponent(term)));
+    await videoSearch;
+  }
   function settings(){el('key').value=key;el('config').showModal();}
   el('settings').onclick = settings;
   el('keyform').onsubmit = e => {
@@ -133,12 +210,16 @@
     try {sessionStorage.setItem('hv.youtube',key);} catch {}
     el('config').close();
     if(active && key)el('media').querySelector('.more-videos button').click();
+    else if(onlineTerm && key && !el('result').hidden)searchBeyond(onlineTerm);
   };
   el('closeResult').onclick = ()=>{closeLesson();el('query').focus();};
-  el('query').addEventListener('input',()=>{if(active)closeLesson();refresh();});
+  el('query').addEventListener('input',()=>{if(!el('result').hidden)closeLesson();refresh();});
   el('search').onsubmit = e => {
     e.preventDefault();
     const chosen = matches();
+    const term=el('query').value.trim();
+    if(!term)return;
+    if(!chosen.length){searchBeyond(term);return;}
     if(chosen.length===1)openLesson(chosen[0]);
     else {
       const exact = chosen.find(event => normalize(event.name)===normalize(el('query').value));
